@@ -2,6 +2,12 @@
 @import "tw-animate-css";
 @import "leaflet/dist/leaflet.css";
 
+/* Fix Leaflet blue background issue */
+.leaflet-container {
+  background: none !important;
+}
+
+
 @custom-variant dark (&:is(.dark *));
 
 :root {

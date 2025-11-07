@@ -41,7 +41,7 @@ const DisasterMap = dynamic(() => import("@/components/DisasterMap"), {
 
 interface Disaster {
   id: string;
-  
+
   type: "earthquake" | "flood" | "wildfire" | "storm";
   location: string;
   coordinates: [number, number];
@@ -49,7 +49,7 @@ interface Disaster {
   status: "active" | "monitoring" | "resolved";
   affectedPeople: number;
   lastUpdate: string;
-  date: string; 
+  date: string;
   closed?: string | null;
   description?: string;
 }
@@ -70,7 +70,6 @@ const logouthandler = async () => {
     console.error("Logout failed:", err);
   }
 };
-
 
 const mockAlerts: DisasterAlert[] = [
   {
@@ -206,10 +205,10 @@ function Navigation() {
 export default function UserDashboard() {
   const [selectedDisaster, setSelectedDisaster] = useState<string | null>(null);
   const [disasters, setDisasters] = useState<Disaster[]>([]);
-  
-  
+
   const [alerts, setAlerts] = useState<DisasterAlert[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string>("");
 
   const disasterIcons = {
     earthquake: Mountain,
@@ -217,13 +216,21 @@ export default function UserDashboard() {
     wildfire: Flame,
     storm: Zap,
   };
-  
+
   const isInIndia = (lat: number, lon: number): boolean => {
     // Approximate bounding box for India mainland and nearby territories
     // Latitude: ~6 to ~37, Longitude: ~68 to ~98
     return lat >= 6 && lat <= 37 && lon >= 68 && lon <= 98;
   };
   useEffect(() => {
+    // Hydrate from cache immediately while fetching fresh data
+    try {
+      const cached = localStorage.getItem("disasters");
+      if (cached) {
+        setDisasters(JSON.parse(cached));
+        setLoading(false);
+      }
+    } catch {}
     const mapCategoryToType = (title: string): Disaster["type"] | null => {
       const t = title.toLowerCase();
       if (t === "wildfires") return "wildfire";
@@ -233,7 +240,12 @@ export default function UserDashboard() {
       return null;
     };
 
-    const cleanLocationFromTitle = (title: string, mappedType: Disaster["type"], lat: number, lon: number): string => {
+    const cleanLocationFromTitle = (
+      title: string,
+      mappedType: Disaster["type"],
+      lat: number,
+      lon: number
+    ): string => {
       let text = title || "";
       // Prefer the part after the last ' - '
       if (text.includes(" - ")) {
@@ -259,7 +271,10 @@ export default function UserDashboard() {
       // Remove standalone numbers
       text = text.replace(/\b\d+\b/g, "");
       // Cleanup punctuation/extra whitespace
-      text = text.replace(/[\-–—_,]+/g, " ").replace(/\s+/g, " ").trim();
+      text = text
+        .replace(/[\-–—_,]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       // Remove trailing 'in' if left hanging
       text = text.replace(/\bin\s*$/i, "").trim();
       if (!text) {
@@ -275,7 +290,11 @@ export default function UserDashboard() {
       // EONET: coordinates may be [lon, lat] or nested arrays for polygons
       const findPair = (coords: any): [number, number] | null => {
         if (!Array.isArray(coords)) return null;
-        if (coords.length >= 2 && typeof coords[0] === "number" && typeof coords[1] === "number") {
+        if (
+          coords.length >= 2 &&
+          typeof coords[0] === "number" &&
+          typeof coords[1] === "number"
+        ) {
           return [coords[1], coords[0]]; // return [lat, lon]
         }
         for (const c of coords) {
@@ -292,10 +311,53 @@ export default function UserDashboard() {
     const fetchDisasters = async () => {
       try {
         // Fetch open events from NASA EONET v3
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
         const res = await fetch(
-          "https://eonet.gsfc.nasa.gov/api/v3/events?status=open"
+          "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=10",
+          { signal: controller.signal, cache: "no-store" }
         );
+        clearTimeout(timeoutId);
         const data = await res.json();
+        if (!data.events || data.events.length === 0) {
+          console.warn("No open events from EONET. Using fallback data.");
+
+          data.events = [
+            {
+              id: "test1",
+              title: "Severe Flooding - Mumbai, India",
+              categories: [{ title: "Floods" }],
+              geometries: [
+                {
+                  coordinates: [72.8777, 19.076],
+                  date: new Date().toISOString(),
+                },
+              ],
+            },
+            {
+              id: "test2",
+              title: "Wildfire - California, USA",
+              categories: [{ title: "Wildfires" }],
+              geometries: [
+                {
+                  coordinates: [-119.4179, 36.7783],
+                  date: new Date().toISOString(),
+                },
+              ],
+            },
+            {
+              id: "test3",
+              title: "Earthquake - Tokyo, Japan",
+              categories: [{ title: "Earthquakes" }],
+              geometries: [
+                {
+                  coordinates: [139.6917, 35.6895],
+                  date: new Date().toISOString(),
+                },
+              ],
+            },
+          ];
+        }
 
         const parsed: Disaster[] = (data.events || [])
           .map((ev: any) => {
@@ -306,12 +368,18 @@ export default function UserDashboard() {
             if (!mappedType) return null; // ignore unsupported categories
 
             // Use the latest geometry; EONET coords are [lon, lat]
-            const latestGeometry = ev.geometries && ev.geometries.length
-              ? ev.geometries[ev.geometries.length - 1]
-              : null;
+            const latestGeometry =
+              ev.geometries && ev.geometries.length
+                ? ev.geometries[ev.geometries.length - 1]
+                : null;
             const { lat, lon } = extractLatLon(latestGeometry);
 
-            const eventDate = latestGeometry?.date || ev.geometry?.date || ev.closed || ev.open || new Date().toISOString();
+            const eventDate =
+              latestGeometry?.date ||
+              ev.geometry?.date ||
+              ev.closed ||
+              ev.open ||
+              new Date().toISOString();
 
             // Heuristic severity by type
             const severity: Disaster["severity"] =
@@ -323,7 +391,12 @@ export default function UserDashboard() {
                 ? "high"
                 : "medium";
 
-            const niceLocation = cleanLocationFromTitle(ev.title || "", mappedType, lat, lon);
+            const niceLocation = cleanLocationFromTitle(
+              ev.title || "",
+              mappedType,
+              lat,
+              lon
+            );
 
             // Skip invalid coordinates (allow 0 values; only exclude non-finite)
             if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
@@ -343,13 +416,18 @@ export default function UserDashboard() {
             } as Disaster;
           })
           .filter(Boolean);
-        
+
         // Filter for India region using coordinates or location text
         const latestTen = (parsed as Disaster[])
-          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+          .sort(
+            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+          )
           .slice(0, 10);
 
         setDisasters(latestTen);
+        try {
+          localStorage.setItem("disasters", JSON.stringify(latestTen));
+        } catch {}
 
         // Temporary sample alert (can be replaced later)
         setAlerts([
@@ -364,12 +442,17 @@ export default function UserDashboard() {
         ]);
       } catch (err) {
         console.error("Error fetching EONET disasters:", err);
+        setErrorMessage(
+          "Failed to load disasters. Please check your internet connection and try again."
+        );
       } finally {
         setLoading(false);
       }
     };
 
     fetchDisasters();
+    const safety = setTimeout(() => setLoading(false), 20000);
+    return () => clearTimeout(safety);
   }, []);
 
   const severityColors = {
@@ -528,6 +611,10 @@ export default function UserDashboard() {
                       <div className="absolute inset-0 flex items-center justify-center text-gray-300 text-sm">
                         Loading disasters...
                       </div>
+                    ) : errorMessage ? (
+                      <div className="absolute inset-0 flex items-center justify-center text-red-400 text-sm px-4 text-center">
+                        {errorMessage}
+                      </div>
                     ) : disasters.length === 0 ? (
                       <div className="absolute inset-0 flex items-center justify-center text-gray-400 text-sm">
                         No disasters available.
@@ -656,18 +743,20 @@ export default function UserDashboard() {
                   {loading && (
                     <div className="text-sm text-gray-400">Loading...</div>
                   )}
-                  {!loading && disasters.length === 0 && (
-                    <div className="text-sm text-gray-400">No recent disasters.</div>
+                  {!loading && errorMessage && (
+                    <div className="text-sm text-red-400">{errorMessage}</div>
+                  )}
+                  {!loading && !errorMessage && disasters.length === 0 && (
+                    <div className="text-sm text-gray-400">
+                      No recent disasters.
+                    </div>
                   )}
                   {disasters.map((disaster) => {
                     const Icon = disasterIcons[disaster.type];
                     return (
-                      <a
+                      <div
                         key={disaster.id}
-                        href={`https://news.google.com/search?q=${encodeURIComponent(`${disaster.type} ${disaster.location}`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between p-4 bg-gray-900/50 rounded-lg border border-primary/10 hover:border-primary/30 transition-all duration-300 glow-green-hover"
+                        className="flex items-center justify-between p-4 bg-gray-900/50 rounded-lg border border-primary/10 hover:bg-gray-900/70 transition-all duration-300"
                       >
                         <div className="flex items-center space-x-4">
                           <div className="p-2 bg-primary/10 rounded-lg">
@@ -691,14 +780,16 @@ export default function UserDashboard() {
                               </Badge>
                             </div>
                             <div className="mt-2">
-                              <a
-                                href={`https://news.google.com/search?q=${encodeURIComponent(`${disaster.type} ${disaster.location}`)}`}
+                              <Link
+                                href={`https://news.google.com/search?q=${encodeURIComponent(
+                                  `${disaster.type} ${disaster.location}`
+                                )}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-primary underline text-xs"
                               >
                                 Latest news
-                              </a>
+                              </Link>
                             </div>
                           </div>
                         </div>
@@ -711,7 +802,7 @@ export default function UserDashboard() {
                             {disaster.lastUpdate}
                           </div>
                         </div>
-                      </a>
+                      </div>
                     );
                   })}
                 </div>
