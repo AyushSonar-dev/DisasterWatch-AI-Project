@@ -1,36 +1,91 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DisasterWatch AI Project
+
+DisasterWatch AI is a real-time disaster monitoring and alert dashboard designed to help visualize and track critical events as they unfold. The application aggregates data, provides insights into disaster trends, and is built with a scalable architecture that supports future AI-driven analysis and prediction.
+
+---
+
+## Project Overview
+
+Natural disasters such as earthquakes, floods, and storms occur unpredictably and can cause significant damage to life and property. DisasterWatch AI aims to offer a centralized platform that:
+
+- Collects and displays real-time disaster data
+- Provides visualization and alerting features
+- Offers foundational structure for AI-based trend analysis
+
+This project serves both as a **practical analytics dashboard** and a basis for advancing into AI-enabled forecasting of disaster events.
+
+---
+
+## Features
+
+- Interactive web dashboard for disaster event data
+- Real-time data visualization for critical metrics
+- Scalable backend structure to support future AI models
+- Modular architecture to add additional data sources
+- Ready for integration with alerting and notification systems
+
+---
+
+## Tech Stack
+
+### Frontend
+- Next.js (React-based framework for fast SSR and SPA experience)
+- Tailwind CSS (optional depending on your UI)
+- TypeScript (for type safety)
+
+### Backend / Data
+- Node.js / Express (API backend)
+- Appwrite (data storage)
+- External APIs for disaster and environmental data ingestion
+
+### AI & Automation
+- Python scripts or functions (for future predictive model integrations)
+
+---
+
+
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+- Node.js (v18 or higher)
+- MongoDB instance running locally or cloud
+- APIs or data sources for disaster events
 
-```bash
+### Clone repository
+git clone https://github.com/AyushSonar-dev/DisasterWatch-AI-Project.git
+cd DisasterWatch-AI-Project
+
+### Install dependencies
+npm install
+
+### Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment Variables
+Appwrite Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+NEXT_PUBLIC_APPWRITE_PROJECT_ID=your_appwrite_project_id
+NEXT_PUBLIC_APPWRITE_ENDPOINT=https://your_appwrite_endpoint/v1
+NEXT_PUBLIC_APPWRITE_BUCKET_ID=your_appwrite_bucket_id
+NEXT_PUBLIC_APPWRITE_DATABASE_ID=your_appwrite_database_id
+NEXT_PUBLIC_APPWRITE_USER_ID=your_appwrite_user_collection_id
+NEXT_PUBLIC_APPWRITE_POSTS_ID=your_appwrite_posts_collection_id
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+AI / ML
 
-## Learn More
+HUGGINGFACE_API_KEY=your_huggingface_api_key
 
-To learn more about Next.js, take a look at the following resources:
+## Use Cases
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Real-time disaster tracking and decision support
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Educational tool for disaster analytics
 
-## Deploy on Vercel
+Dashboard for civic and rescue teams
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Author
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Ayush Sonar
+GitHub: https://github.com/AyushSonar-dev
+
